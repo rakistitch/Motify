@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Motify</title>
+</head>
+<body>
+
+<div id="root"></div>
+
+<!-- React -->
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<!-- Firebase (version "compat", plus simple à utiliser sans outil de build) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyCkPFOySrXXM0Ynja16x1VFyWiNaN0m0h8",
+    authDomain: "motify-96571.firebaseapp.com",
+    databaseURL: "https://motify-96571-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "motify-96571",
+    storageBucket: "motify-96571.firebasestorage.app",
+    messagingSenderId: "725126897142",
+    appId: "1:725126897142:web:3e9b5b0c1c48d538fabbd7"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+</script>
+
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+function App() {
+  const [mot, setMot] = useState("");
+  const [classement, setClassement] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
+  const [vue, setVue] = useState("accueil");
+
+  useEffect(() => {
+    // écoute en temps réel les changements de la base "mots"
+    const ref = db.ref("mots");
+    const listener = ref.on("value", (snapshot) => {
+      const data = snapshot.val() || {};
+      const entries = Object.entries(data).map(([motTexte, count]) => ({
+        mot: motTexte,
+        count: count
+      }));
+      entries.sort((a, b) => b.count - a.count);
+      setClassement(entries);
+      setLoading(false);
+    });
+    return () => ref.off("value", listener);
+  }, []);
+
+  async function envoyerMot(e) {
+    e.preventDefault();
+    const propre = mot.trim().toLowerCase();
+    if (!propre) return;
+    if (/\s/.test(propre)) {
+      setMessage("Un seul mot, s'il te plaît (pas d'espace).");
+      return;
+    }
+
+    // Firebase n'aime pas certains caractères comme . # $ [ ] dans les clés
+    const cleValide = propre.replace(/[.#$\[\]\/]/g, "");
+    if (!cleValide) {
+      setMessage("Ce mot contient des caractères non autorisés.");
+      return;
+    }
+
+    try {
+      const motRef = db.ref("mots/" + cleValide);
+      const snapshot = await motRef.get();
+      const count = snapshot.exists() ? snapshot.val() : 0;
+      await motRef.set(count + 1);
+      setMessage(`"${cleValide}" enregistré (${count + 1} fois au total) !`);
+      setMot("");
+    } catch (err) {
+      console.error(err);
+      setMessage("Une erreur est survenue : " + err.message);
+    }
+  }
+
+  return (
+    <div style={{
+      minHeight: "100vh",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: vue === "accueil" ? "center" : "flex-start",
+      fontFamily: "'Google Sans', Arial, sans-serif",
+      background: "#fff",
+      padding: "40px 20px",
+      boxSizing: "border-box"
+    }}>
+      <h1 style={{
+        fontSize: "56px",
+        marginBottom: "30px",
+        fontWeight: "500",
+        letterSpacing: "-1px"
+      }}>
+        <span style={{color:"#4285F4"}}>M</span>
+        <span style={{color:"#EA4335"}}>o</span>
+        <span style={{color:"#FBBC05"}}>t</span>
+        <span style={{color:"#4285F4"}}>i</span>
+        <span style={{color:"#34A853"}}>f</span>
+        <span style={{color:"#EA4335"}}>y</span>
+      </h1>
+
+      <form onSubmit={envoyerMot} style={{ width: "100%", maxWidth: "560px" }}>
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          border: "1px solid #dfe1e5",
+          borderRadius: "24px",
+          padding: "10px 20px",
+          boxShadow: "0 1px 6px rgba(32,33,36,.28)"
+        }}>
+          <input
+            type="text"
+            value={mot}
+            onChange={(e) => { setMot(e.target.value); setMessage(""); }}
+            placeholder="Entre un mot..."
+            style={{ border: "none", outline: "none", fontSize: "16px", flex: 1 }}
+            autoFocus
+          />
+        </div>
+        <div style={{ textAlign: "center", marginTop: "25px" }}>
+          <button type="submit" style={{
+            background: "#f8f9fa", border: "1px solid #f8f9fa", borderRadius: "4px",
+            color: "#3c4043", fontSize: "14px", padding: "10px 20px",
+            cursor: "pointer", marginRight: "10px"
+          }}>
+            Envoyer le mot
+          </button>
+          <button type="button" onClick={() => setVue(vue === "accueil" ? "classement" : "accueil")} style={{
+            background: "#f8f9fa", border: "1px solid #f8f9fa", borderRadius: "4px",
+            color: "#3c4043", fontSize: "14px", padding: "10px 20px", cursor: "pointer"
+          }}>
+            {vue === "accueil" ? "Voir le classement" : "Retour"}
+          </button>
+        </div>
+      </form>
+
+      {message && (
+        <p style={{ marginTop: "20px", color: "#188038", fontSize: "14px" }}>{message}</p>
+      )}
+
+      {vue === "classement" && (
+        <div style={{ width: "100%", maxWidth: "560px", marginTop: "40px" }}>
+          <h2 style={{ fontSize: "20px", color: "#202124", marginBottom: "15px" }}>
+            Mots les plus écrits
+          </h2>
+          {loading ? (
+            <p style={{ color: "#5f6368" }}>Chargement...</p>
+          ) : classement.length === 0 ? (
+            <p style={{ color: "#5f6368" }}>Aucun mot enregistré pour l'instant.</p>
+          ) : (
+            <ol style={{ paddingLeft: "20px" }}>
+              {classement.map((item, i) => (
+                <li key={item.mot} style={{
+                  display: "flex", justifyContent: "space-between", padding: "8px 0",
+                  borderBottom: "1px solid #eee", fontSize: "16px", color: "#202124"
+                }}>
+                  <span>{i + 1}. {item.mot}</span>
+                  <span style={{ color: "#5f6368" }}>{item.count} fois</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
+
+      <p style={{ marginTop: "50px", fontSize: "12px", color: "#5f6368" }}>
+        Les mots envoyés sont visibles par tous les visiteurs de cette page.
+      </p>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
