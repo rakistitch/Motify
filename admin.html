@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Motify — Admin</title>
+</head>
+<body>
+
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyCkPFOySrXXM0Ynja16x1VFyWiNaN0m0h8",
+    authDomain: "motify-96571.firebaseapp.com",
+    databaseURL: "https://motify-96571-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "motify-96571",
+    storageBucket: "motify-96571.firebasestorage.app",
+    messagingSenderId: "725126897142",
+    appId: "1:725126897142:web:3e9b5b0c1c48d538fabbd7"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+</script>
+
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+const MOT_DE_PASSE = "ylanvatefairefoutre";
+
+function Admin() {
+  const [connecte, setConnecte] = useState(false);
+  const [saisie, setSaisie] = useState("");
+  const [erreur, setErreur] = useState("");
+  const [mots, setMots] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!connecte) return;
+    const ref = db.ref("mots");
+    const listener = ref.on("value", (snapshot) => {
+      const data = snapshot.val() || {};
+      const entries = Object.entries(data).map(([motTexte, count]) => ({
+        mot: motTexte,
+        count: count
+      }));
+      entries.sort((a, b) => b.count - a.count);
+      setMots(entries);
+      setLoading(false);
+    });
+    return () => ref.off("value", listener);
+  }, [connecte]);
+
+  function seConnecter(e) {
+    e.preventDefault();
+    if (saisie === MOT_DE_PASSE) {
+      setConnecte(true);
+      setErreur("");
+    } else {
+      setErreur("Mot de passe incorrect.");
+    }
+  }
+
+  async function supprimerMot(motTexte) {
+    if (!window.confirm(`Supprimer "${motTexte}" définitivement ?`)) return;
+    try {
+      await db.ref("mots/" + motTexte).remove();
+    } catch (err) {
+      alert("Erreur lors de la suppression : " + err.message);
+    }
+  }
+
+  if (!connecte) {
+    return (
+      <div style={{
+        minHeight: "100vh", display: "flex", flexDirection: "column",
+        alignItems: "center", justifyContent: "center",
+        fontFamily: "Arial, sans-serif", background: "#fff"
+      }}>
+        <h1 style={{ fontSize: "28px", marginBottom: "20px", color: "#202124" }}>
+          Accès administrateur
+        </h1>
+        <form onSubmit={seConnecter} style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+          <input
+            type="password"
+            value={saisie}
+            onChange={(e) => setSaisie(e.target.value)}
+            placeholder="Mot de passe"
+            style={{
+              border: "1px solid #dfe1e5", borderRadius: "8px",
+              padding: "10px 16px", fontSize: "16px", marginBottom: "15px", width: "260px"
+            }}
+            autoFocus
+          />
+          <button type="submit" style={{
+            background: "#1a73e8", color: "#fff", border: "none",
+            borderRadius: "6px", padding: "10px 24px", fontSize: "14px", cursor: "pointer"
+          }}>
+            Se connecter
+          </button>
+        </form>
+        {erreur && <p style={{ color: "#d93025", marginTop: "15px" }}>{erreur}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div style={{
+      minHeight: "100vh", fontFamily: "Arial, sans-serif",
+      background: "#fff", padding: "40px 20px", boxSizing: "border-box"
+    }}>
+      <div style={{ maxWidth: "600px", margin: "0 auto" }}>
+        <h1 style={{ fontSize: "28px", marginBottom: "10px", color: "#202124" }}>
+          Administration — Motify
+        </h1>
+        <p style={{ color: "#5f6368", marginBottom: "30px" }}>
+          Tous les mots enregistrés, du plus au moins écrit.
+        </p>
+
+        {loading ? (
+          <p style={{ color: "#5f6368" }}>Chargement...</p>
+        ) : mots.length === 0 ? (
+          <p style={{ color: "#5f6368" }}>Aucun mot enregistré.</p>
+        ) : (
+          <ul style={{ listStyle: "none", padding: 0 }}>
+            {mots.map((item) => (
+              <li key={item.mot} style={{
+                display: "flex", justifyContent: "space-between", alignItems: "center",
+                padding: "10px 0", borderBottom: "1px solid #eee"
+              }}>
+                <span style={{ fontSize: "16px", color: "#202124" }}>
+                  {item.mot} <span style={{ color: "#5f6368" }}>({item.count} fois)</span>
+                </span>
+                <button
+                  onClick={() => supprimerMot(item.mot)}
+                  style={{
+                    background: "#fce8e6", color: "#d93025", border: "1px solid #fad2cf",
+                    borderRadius: "6px", padding: "6px 14px", fontSize: "13px", cursor: "pointer"
+                  }}
+                >
+                  Supprimer
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<Admin />);
+</script>
+</body>
+</html>

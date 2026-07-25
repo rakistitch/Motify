@@ -51,7 +51,7 @@ function App() {
         count: count
       }));
       entries.sort((a, b) => b.count - a.count);
-      setClassement(entries);
+      setClassement(entries.slice(0, 10)); // seulement le top 10 côté public
       setLoading(false);
     });
     return () => ref.off("value", listener);
@@ -154,7 +154,7 @@ function App() {
       {vue === "classement" && (
         <div style={{ width: "100%", maxWidth: "560px", marginTop: "40px" }}>
           <h2 style={{ fontSize: "20px", color: "#202124", marginBottom: "15px" }}>
-            Mots les plus écrits
+            Top 10 des mots les plus écrits
           </h2>
           {loading ? (
             <p style={{ color: "#5f6368" }}>Chargement...</p>
